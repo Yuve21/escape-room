@@ -20,10 +20,10 @@ void Level1::initialise()
 {
     resetRoom();
 
-    // the easiest room: slow lava, a slow needle, a wide green zone
-    mSpreadIntervals[0] = 2.0f;   // seconds per lava step: orange
-    mSpreadIntervals[1] = 1.3f;   //                        red
-    mSpreadIntervals[2] = 0.8f;   //                        violet
+    // easiest level, slow lava and a wide green zone
+    mSpreadIntervals[0] = 2.0f;   // orange
+    mSpreadIntervals[1] = 1.3f;   // red
+    mSpreadIntervals[2] = 0.8f;   // violet
     mValveTapsNeeded    = 12;
     mValveTimeLimit     = 6.0f;
     mGaugeSwingSpeed    = 2.2f;
@@ -40,8 +40,7 @@ void Level1::initialise()
     setUpStation(0, VALVE_TASK, 15, 2);
     setUpStation(1, GAUGE_TASK,  3, 2);
 
-    // enemy, AI type, tile column, tile row, patrol (tiles each way)
-    // one slime pacing the middle of the room, between the inner walls
+    // enemy, AI type, tile column, tile row, patrol tiles
     createEnemies(NUMBER_OF_ENEMIES);
     setUpEnemy(0, WANDERER, 9, 5, 4.0f);
 

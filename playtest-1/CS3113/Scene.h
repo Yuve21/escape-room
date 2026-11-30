@@ -5,14 +5,14 @@
 
 struct GameState
 {
-    Entity *player;      // nullptr in the menu / win / lose scenes
-    Map    *map;         // the walls; the floor is drawn by its own map
+    Entity *player;      // nullptr in text scenes
+    Map    *map;         // walls only
     Entity *enemies;
     int     enemyCount;
-    Entity *door;        // locked until every task is done, then the way out
-    Entity *banner;      // the text image in the menu / win / lose scenes
+    Entity *door;        // locked until every task is done
+    Entity *banner;      // text scenes only
 
-    bool    playerDied;  // touched the lava or an enemy; main takes away a life
+    bool    playerDied;  // main.cpp takes the life
     SceneID nextSceneID;
 };
 
@@ -29,7 +29,7 @@ public:
     virtual ~Scene() {}
 
     virtual void initialise() = 0;
-    virtual void processInput() {}   // once a frame; only levels read keys here
+    virtual void processInput() {}   // only levels use this
     virtual void update(float deltaTime) = 0;
     virtual void render() = 0;
     virtual void shutdown() = 0;

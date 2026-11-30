@@ -1,9 +1,6 @@
 #version 330
 
-// Colours the lava by how hot it is. Every mistake raises the heat by one.
-//   heat 0: the lava's own orange
-//   heat 1: deep red
-//   heat 2: violet
+// tints the lava by heat (0 orange, 1 red, 2 violet)
 
 uniform sampler2D texture0;
 uniform int heat;

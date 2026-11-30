@@ -36,7 +36,7 @@ void TextScene::initialise()
     );
 }
 
-// nothing moves here; main reads ENTER every frame and switches scenes
+// nothing to update, main.cpp handles ENTER
 void TextScene::update(float /* deltaTime */) {}
 
 void TextScene::render()

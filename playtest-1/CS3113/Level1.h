@@ -4,8 +4,7 @@
 #include "LevelScene.h"
 
 /*
-    Level 1: The Cellar. ( . floor, W wall, D door, P player, G gauge,
-    V valve, L where the lava breaks in, ~ the slime's patrol )
+    Level 1 (. floor, W wall, D door, P player, G gauge, V valve, L lava, ~ slime)
 
     WWWWWWWWWWDWWWWWWWWW
     W..................W
@@ -19,8 +18,6 @@
     W.P................W
     W.................LW
     WWWWWWWWWWWWWWWWWWWW
-
-    Two easy tasks, then out the door before the lava fills the room.
 */
 class Level1 : public LevelScene
 {

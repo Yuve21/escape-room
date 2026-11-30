@@ -331,24 +331,21 @@ void Entity::displayCollider()
     );
 }
 
-/**
- * A wanderer patrols: it walks one way until it meets a wall, the edge of the
- * platform it is standing on, or the end of its patrol, then turns around.
- */
+// walk until a wall, ledge or patrol end, then turn around
 void Entity::AIWander(Map *map)
 {
     // turn around at walls
     if (mDirection == LEFT  && mIsCollidingLeft)  mDirection = RIGHT;
     if (mDirection == RIGHT && mIsCollidingRight) mDirection = LEFT;
 
-    // turn around at the ends of its patrol, if it has one
+    // patrol limits
     if (mPatrolRange > 0.0f)
     {
         if (mDirection == LEFT  && mPosition.x < mPatrolCentreX - mPatrolRange) mDirection = RIGHT;
         if (mDirection == RIGHT && mPosition.x > mPatrolCentreX + mPatrolRange) mDirection = LEFT;
     }
 
-    // turn around at ledges: is there solid ground just ahead of our feet?
+    // turn around at ledges
     if (map != nullptr && mIsCollidingBottom)
     {
         float side = (mDirection == LEFT) ? -1.0f : 1.0f;
@@ -392,11 +389,7 @@ void Entity::AIFollow(Entity *target)
     }
 }
 
-/**
- * A lerper flies. It waits until the player is in range, then every frame it
- * covers a fraction of the distance left between it and the player:
- * position + (target - position) * lerp factor * delta time.
- */
+// once in range, close part of the gap to the player each frame
 void Entity::AILerp(Entity *target, float deltaTime)
 {
     switch (mAIState)
@@ -447,8 +440,7 @@ void Entity::update(
 
     if (mEntityType == NPC) AIActivate(player, map, deltaTime);
 
-    // a LERPER flies: AILerp already moved it, so it skips gravity and
-    // collisions, and its wings always flap
+    // LERPERs fly, so skip collisions
     if (mAIType == LERPER && mEntityType == NPC)
     {
         if (mTextureType == ATLAS) animate(deltaTime);
@@ -457,7 +449,7 @@ void Entity::update(
 
     resetColliderFlags();
 
-    // top-down: no gravity and no jumping, the keys set the speed on both axes
+    // top-down, so no gravity
     mVelocity.x = mMovement.x * mSpeed;
     mVelocity.y = mMovement.y * mSpeed;
 
@@ -469,7 +461,7 @@ void Entity::update(
     checkCollisionX(collidableEntities, collisionCheckCount);
     checkCollisionX(map);
 
-    // walk while moving; stand still on the first frame of the walk
+    // use the first frame when standing still
     if (mTextureType == ATLAS)
     {
         if (GetLength(mMovement) != 0) animate(deltaTime);
@@ -508,7 +500,7 @@ void Entity::render()
         break;
     }
 
-    // Destination rectangle – centred on mPosition
+    // Destination rectangle, centred on mPosition
     Rectangle destinationArea = {
         mPosition.x,
         mPosition.y,

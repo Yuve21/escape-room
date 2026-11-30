@@ -3,8 +3,7 @@
 
 #include "Scene.h"
 
-// A scene that is just a coloured background with one text image on it:
-// the menu, "You Win" and "You Lose" are each one of these.
+// background color plus one text image (menu, win, lose)
 class TextScene : public Scene
 {
 private:

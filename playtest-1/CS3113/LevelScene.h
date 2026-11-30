@@ -6,37 +6,34 @@
 
 enum TaskType { VALVE_TASK, GAUGE_TASK };
 
-// What every room shares: the player, the walls, the enemies, the task
-// stations, the locked door and the lava that floods in one tile at a time.
-// Each level only fills in its own initialise(): its map, where things go and
-// how hard its tasks and lava are.
+// shared code for every level, each level only writes initialise()
 class LevelScene : public Scene
 {
 public:
     static constexpr float TILE_DIMENSION   = 50.0f,
                            PLAYER_SIZE      = 50.0f,
                            STATION_SIZE     = 50.0f,
-                           INTERACT_RANGE   = 75.0f,  // how close to a station E works
-                           LAVA_GROW_TIME   = 0.35f,  // a new lava tile swells in over this long
-                           BANNER_TIME      = 1.6f,   // how long a message stays up
-                           STEP_TIME        = 0.3f,   // seconds between footsteps
-                           GAUGE_SWING      = 70.0f,  // the needle swings this far each way (degrees)
-                           WIDE_ZONE_HALF   = 16.0f,  // half the green zone, matches zone_wide.png
-                           NARROW_ZONE_HALF = 9.0f;   // half the green zone, matches zone_narrow.png
+                           INTERACT_RANGE   = 75.0f,  // range for pressing E
+                           LAVA_GROW_TIME   = 0.35f,  // time for a new lava tile to grow
+                           BANNER_TIME      = 1.6f,
+                           STEP_TIME        = 0.3f,
+                           GAUGE_SWING      = 70.0f,  // degrees each way
+                           WIDE_ZONE_HALF   = 16.0f,  // matches zone_wide.png
+                           NARROW_ZONE_HALF = 9.0f;   // matches zone_narrow.png
 
     static constexpr int   TILESET_COLUMNS = 4,
                            TILESET_ROWS    = 1,
-                           WALL_TILE       = 4,      // tiles.png: 1-3 floor, 4 wall
-                           MAX_CELLS       = 400,    // biggest room: 20 x 20 tiles
+                           WALL_TILE       = 4,      // 1-3 are floor tiles
+                           MAX_CELLS       = 400,    // 20 x 20 max
                            MAX_STATIONS    = 6,
-                           MAX_HEAT        = 2,      // 0 orange, 1 red, 2 violet
+                           MAX_HEAT        = 2,      // orange, red, violet
                            PLAYER_SPEED    = 180,
                            WANDERER_SPEED  = 70;
 
 protected:
-    SceneID mNextLevel;   // where the door takes you
+    SceneID mNextLevel;
 
-    // ----- how hard the room is (each level sets these) ----- //
+    // difficulty, each level sets these
     float mSpreadIntervals[MAX_HEAT + 1] = { 2.0f, 1.3f, 0.8f }; // seconds per lava step
     int   mValveTapsNeeded  = 12;
     float mValveTimeLimit   = 6.0f;
@@ -44,30 +41,30 @@ protected:
     int   mGaugeHitsNeeded  = 2;
     bool  mNarrowGauge      = false;
 
-    // ----- the room ----- //
-    Map                      *mFloor = nullptr;   // drawn under the walls, never solid
+    // room
+    Map                      *mFloor = nullptr;   // not solid
     std::vector<unsigned int> mFloorData;
     int                       mDoorColumn = 0,
                               mDoorRow    = 0;
     bool                      mDoorUnlocked = false;
     Entity                   *mOpenDoor     = nullptr;
 
-    // ----- the lava ----- //
-    float   mLavaAge[MAX_CELLS];   // seconds each tile has been lava, -1 if it is not
+    // lava
+    float   mLavaAge[MAX_CELLS];   // -1 means no lava
     float   mSpreadTimer = 0.0f;
     int     mHeat        = 0;
-    Entity *mLavaTile    = nullptr; // one tile, drawn at every lava cell
+    Entity *mLavaTile    = nullptr; // reused for every cell
     ShaderProgram mLavaShader;
 
-    // ----- the task stations ----- //
+    // stations
     Entity  *mStations     = nullptr;
     int      mStationCount = 0;
     TaskType mStationTypes[MAX_STATIONS];
     bool     mStationDone[MAX_STATIONS];
-    int      mNearStation  = -1;   // the station E would use right now
-    int      mOpenStation  = -1;   // the station whose panel is open
+    int      mNearStation  = -1;   // in range, -1 if none
+    int      mOpenStation  = -1;   // panel open, -1 if none
 
-    // what the open task is up to
+    // current task progress
     float mTaskTimer    = 0.0f;
     int   mValveTaps    = 0;
     int   mLastValveKey = 0;
@@ -75,10 +72,10 @@ protected:
     int   mGaugeHits    = 0;
     int   mZoneIndex    = 0;
 
-    // ----- things drawn on top of the room ----- //
-    Entity *mStationOnTop = nullptr,   // the glow on a finished station
-           *mKeyPrompt    = nullptr,   // "E" over the station you can use
-           *mIconOff      = nullptr,   // task icons in the corner
+    // overlays
+    Entity *mStationOnTop = nullptr,   // glow on finished stations
+           *mKeyPrompt    = nullptr,
+           *mIconOff      = nullptr,   // corner task icons
            *mIconOn       = nullptr,
            *mValvePanel   = nullptr,
            *mGaugePanel   = nullptr,
@@ -92,16 +89,16 @@ protected:
            *mHotterBanner = nullptr,
            *mDoneBanner   = nullptr,
            *mOpenBanner   = nullptr,
-           *mShownBanner  = nullptr;   // whichever message is up, if any
+           *mShownBanner  = nullptr;   // nullptr if no banner
     float   mBannerTimer  = 0.0f;
 
-    // ----- sounds ----- //
+    // sounds
     bool  mSoundsLoaded = false;
     Sound mOpenSound, mCrankSound, mHitSound, mHotterSound,
           mTaskDoneSound, mDoorSound, mStepSound;
-    float mStepTimer = 0.0f;   // a footstep plays every STEP_TIME while walking
+    float mStepTimer = 0.0f;
 
-    // ----- building a room ----- //
+    // setup
     void resetRoom();
     void createMap(int columns, int rows, unsigned int *levelData);
     void createPlayer(int column, int row);
@@ -113,7 +110,7 @@ protected:
     void setUpEnemy(int index, AIType type, int column, int row, float patrolTiles);
     void createInterface();
 
-    // ----- while playing ----- //
+    // gameplay
     void spreadLava();
     bool isLavaAt(Vector2 position) const;
     void openTask(int station);
@@ -127,7 +124,6 @@ protected:
     float gaugeAngle() const;
     float zoneAngle() const;
 
-    // the centre of a tile, measured from the map's own edges
     Vector2 tileCentre(int column, int row) const;
     int     cellIndex(int column, int row) const;
 

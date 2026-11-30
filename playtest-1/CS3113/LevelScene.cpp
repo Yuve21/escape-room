@@ -10,7 +10,7 @@
 
 #include "LevelScene.h"
 
-// where the green zone sits for each hit in a row (degrees from straight up)
+// green zone angle for each hit, in order
 static const float ZONE_ANGLES[]  = { 35.0f, -30.0f, 10.0f, -45.0f, 50.0f, -15.0f };
 static const int   ZONE_COUNT     = 6;
 
@@ -37,11 +37,9 @@ int LevelScene::cellIndex(int column, int row) const
     return row * mGameState.map->getMapColumns() + column;
 }
 
-/*
-    ----------- BUILDING A ROOM -----------
-*/
+// ----- setup -----
 
-// everything that changes while playing goes back to how it started
+// reset everything that changes during play
 void LevelScene::resetRoom()
 {
     mGameState.nextSceneID = NO_SCENE;
@@ -61,7 +59,7 @@ void LevelScene::resetRoom()
 
 void LevelScene::createMap(int columns, int rows, unsigned int *levelData)
 {
-    // the walls: the only map anything collides with
+    // walls, the only map with collision
     mGameState.map = new Map(
         columns, rows,                  // map grid cols & rows
         levelData,                      // grid data
@@ -71,7 +69,7 @@ void LevelScene::createMap(int columns, int rows, unsigned int *levelData)
         mOrigin                         // in-game origin
     );
 
-    // the floor: plain stone with a few cracked and rubbly tiles mixed in
+    // floor map with some cracked tiles mixed in
     mFloorData.assign(columns * rows, 1);
     for (int row = 0; row < rows; row++)
         for (int column = 0; column < columns; column++)
@@ -89,8 +87,7 @@ void LevelScene::createMap(int columns, int rows, unsigned int *levelData)
 
 void LevelScene::createPlayer(int column, int row)
 {
-    // player.png: 3 frames across; rows face down, left, right and up.
-    // The middle frame is standing, so each walk starts and ends on it.
+    // rows face down, left, right, up and the middle frame is standing
     std::map<Direction, std::vector<int>> playerAnimationAtlas = {
         { DOWN,  {  1,  0,  1,  2 } },
         { LEFT,  {  4,  3,  4,  5 } },
@@ -98,7 +95,7 @@ void LevelScene::createPlayer(int column, int row)
         { UP,    { 10,  9, 10, 11 } },
     };
 
-    // @see https://opengameart.org/content/tiny-16-basic (Lanea Zimmerman, CC-BY 3.0)
+    // sprite by Lanea Zimmerman, opengameart.org/content/tiny-16-basic (CC-BY 3.0)
     mGameState.player = new Entity(
         tileCentre(column, row),        // position
         { PLAYER_SIZE, PLAYER_SIZE },   // scale
@@ -117,13 +114,13 @@ void LevelScene::createPlayer(int column, int row)
     });
 }
 
-// the door sits in the wall; it is solid wall until every task is done
+// the door is a wall tile until every task is done
 void LevelScene::createDoor(int column, int row)
 {
     mDoorColumn = column;
     mDoorRow    = row;
 
-    // the wall tile comes back every time the room restarts
+    // put the wall back when the room restarts
     mGameState.map->getLevelData()[cellIndex(column, row)] = WALL_TILE;
 
     mGameState.door = new Entity(
@@ -135,7 +132,7 @@ void LevelScene::createDoor(int column, int row)
         "assets/game/door_open.png", NONE
     );
 
-    // a little taller than the tile, so standing right below it counts
+    // taller collider so standing under the door counts
     mOpenDoor->setColliderDimensions({ TILE_DIMENSION * 0.6f, TILE_DIMENSION * 1.4f });
 }
 
@@ -175,7 +172,7 @@ void LevelScene::setUpEnemy(int index, AIType type, int column, int row,
 {
     Entity *enemy = &mGameState.enemies[index];
 
-    // every enemy sheet is laid out like the player's
+    // same layout as the player sheet
     std::map<Direction, std::vector<int>> enemyAnimationAtlas = {
         { DOWN,  {  0,  1,  2,  1 } },
         { LEFT,  {  3,  4,  5,  4 } },
@@ -185,7 +182,7 @@ void LevelScene::setUpEnemy(int index, AIType type, int column, int row,
 
     switch (type)
     {
-    case WANDERER:   // a magma slime that paces back and forth
+    case WANDERER:
         enemy->setTexture("assets/game/slime.png");
         enemy->setSpeed(WANDERER_SPEED);
         break;
@@ -208,7 +205,6 @@ void LevelScene::setUpEnemy(int index, AIType type, int column, int row,
     if (type == WANDERER) enemy->setPatrolRange(patrolTiles * TILE_DIMENSION);
 }
 
-// the lava, the task panels, the messages and the sounds
 void LevelScene::createInterface()
 {
     mLavaTile = new Entity({ 0.0f, 0.0f }, { TILE_DIMENSION, TILE_DIMENSION },
@@ -224,13 +220,12 @@ void LevelScene::createInterface()
     mIconOn       = new Entity({ 0.0f, 0.0f }, { 36.0f, 36.0f },
                                "assets/game/station_on.png", NONE);
 
-    // the panels sit in the middle of the screen
     mValvePanel  = new Entity(mOrigin, { 640.0f, 380.0f }, "assets/game/panel_valve.png", NONE);
     mGaugePanel  = new Entity(mOrigin, { 640.0f, 380.0f }, "assets/game/panel_gauge.png", NONE);
     mValveWheel  = new Entity({ mOrigin.x, mOrigin.y - 5.0f }, { 170.0f, 170.0f },
                               "assets/game/valve.png", NONE);
 
-    // the dial, zone and needle are squares centred on the same pivot
+    // dial, zone and needle share one pivot
     Vector2 gaugePivot = { mOrigin.x, mOrigin.y + 80.0f };
     mGaugeDial   = new Entity(gaugePivot, { 300.0f, 300.0f }, "assets/game/gauge.png", NONE);
     mGaugeZone   = new Entity(gaugePivot, { 300.0f, 300.0f },
@@ -257,11 +252,9 @@ void LevelScene::createInterface()
     mSoundsLoaded  = true;
 }
 
-/*
-    ----------- THE LAVA -----------
-*/
+// ----- lava -----
 
-// one step of the flood: every floor tile touching lava turns into lava
+// floor tiles next to lava become lava
 void LevelScene::spreadLava()
 {
     int           columns = mGameState.map->getMapColumns();
@@ -293,7 +286,7 @@ void LevelScene::spreadLava()
         if (grows[i]) mLavaAge[i] = 0.0f;
 }
 
-// a tile only burns once it has finished swelling in
+// a tile only hurts once it is fully grown
 bool LevelScene::isLavaAt(Vector2 position) const
 {
     int column = floor((position.x - mGameState.map->getLeftBoundary()) / TILE_DIMENSION);
@@ -305,7 +298,7 @@ bool LevelScene::isLavaAt(Vector2 position) const
     return mLavaAge[cellIndex(column, row)] >= LAVA_GROW_TIME;
 }
 
-// a mistake: the lava gets hotter, changes colour and spreads faster
+// a mistake makes the lava hotter and faster
 void LevelScene::heatUp()
 {
     if (mHeat < MAX_HEAT) mHeat++;
@@ -320,9 +313,7 @@ void LevelScene::showBanner(Entity *banner)
     mBannerTimer = BANNER_TIME;
 }
 
-/*
-    ----------- TASKS -----------
-*/
+// ----- tasks -----
 
 void LevelScene::openTask(int station)
 {
@@ -350,7 +341,7 @@ void LevelScene::completeTask()
     for (int i = 0; i < mStationCount; i++)
         if (!mStationDone[i]) return;
 
-    // every task is done: the wall tile under the door goes away
+    // all tasks done, so remove the wall under the door
     mDoorUnlocked = true;
     mGameState.map->getLevelData()[cellIndex(mDoorColumn, mDoorRow)] = 0;
 
@@ -358,7 +349,7 @@ void LevelScene::completeTask()
     showBanner(mOpenBanner);
 }
 
-// where the needle points: it swings back and forth like a pendulum
+// needle swings like a pendulum
 float LevelScene::gaugeAngle() const
 {
     return GAUGE_SWING * sin(mGaugeTime * mGaugeSwingSpeed);
@@ -369,18 +360,17 @@ float LevelScene::zoneAngle() const
     return ZONE_ANGLES[mZoneIndex % ZONE_COUNT];
 }
 
-// keys while a panel is open
 void LevelScene::taskInput()
 {
     if (IsKeyPressed(KEY_E))
     {
-        closeTask();   // step away; the task starts over next time
+        closeTask();   // leaving resets the task
         return;
     }
 
     if (mStationTypes[mOpenStation] == VALVE_TASK)
     {
-        // A and D have to take turns; the same key twice does nothing
+        // A and D have to alternate
         int key = 0;
         if (IsKeyPressed(KEY_A)) key = KEY_A;
         if (IsKeyPressed(KEY_D)) key = KEY_D;
@@ -404,12 +394,12 @@ void LevelScene::taskInput()
             if (fabs(gaugeAngle() - zoneAngle()) <= zoneHalf)
             {
                 mGaugeHits++;
-                mZoneIndex++;   // the zone moves somewhere else
+                mZoneIndex++;
                 PlaySound(mHitSound);
 
                 if (mGaugeHits >= mGaugeHitsNeeded) completeTask();
             }
-            else heatUp();      // missed: the panel stays open to try again
+            else heatUp();      // miss
         }
     }
 }
@@ -420,7 +410,7 @@ void LevelScene::updateTask(float deltaTime)
 
     if (mStationTypes[mOpenStation] == VALVE_TASK)
     {
-        // too slow: the valve sticks, and that counts as a mistake
+        // too slow counts as a mistake
         if (mTaskTimer >= mValveTimeLimit)
         {
             closeTask();
@@ -435,9 +425,7 @@ void LevelScene::updateTask(float deltaTime)
     }
 }
 
-/*
-    ----------- EVERY FRAME -----------
-*/
+// ----- every frame -----
 
 void LevelScene::processInput()
 {
@@ -464,7 +452,7 @@ void LevelScene::processInput()
 
 void LevelScene::update(float deltaTime)
 {
-    // the stations are solid, so the player walks around them
+    // stations are solid
     mGameState.player->update(
         deltaTime,      // delta time / fixed timestep
         nullptr,        // player
@@ -475,7 +463,6 @@ void LevelScene::update(float deltaTime)
 
     for (int i = 0; i < mGameState.enemyCount; i++)
     {
-        // each enemy's AI decides its movement again every step
         mGameState.enemies[i].resetMovement();
         mGameState.enemies[i].update(
             deltaTime, mGameState.player, mGameState.map, nullptr, 0
@@ -484,7 +471,7 @@ void LevelScene::update(float deltaTime)
 
     if (mOpenStation != -1) updateTask(deltaTime);
 
-    // footsteps while walking
+    // footsteps
     if (GetLength(mGameState.player->getMovement()) > 0.0f)
     {
         mStepTimer += deltaTime;
@@ -494,10 +481,9 @@ void LevelScene::update(float deltaTime)
             PlaySound(mStepSound);
         }
     }
-    else mStepTimer = STEP_TIME;   // the first step sounds right away
+    else mStepTimer = STEP_TIME;   // first step plays right away
 
-    // the lava: new tiles swell in, and every so often it spreads a step.
-    // The hotter it is, the shorter the wait.
+    // grow lava tiles and spread faster when hotter
     for (int i = 0; i < MAX_CELLS; i++)
         if (mLavaAge[i] >= 0.0f) mLavaAge[i] += deltaTime;
 
@@ -508,7 +494,7 @@ void LevelScene::update(float deltaTime)
         spreadLava();
     }
 
-    // which unfinished station is close enough to use
+    // closest unfinished station in range
     mNearStation = -1;
     float closest = INTERACT_RANGE;
     for (int i = 0; i < mStationCount; i++)
@@ -526,7 +512,7 @@ void LevelScene::update(float deltaTime)
 
     if (mBannerTimer > 0.0f) mBannerTimer -= deltaTime;
 
-    // touching an enemy or standing in the lava costs a life
+    // enemies and lava kill the player
     for (int i = 0; i < mGameState.enemyCount; i++)
         if (mGameState.player->isColliding(&mGameState.enemies[i]))
             mGameState.playerDied = true;
@@ -534,13 +520,12 @@ void LevelScene::update(float deltaTime)
     if (isLavaAt(mGameState.player->getPosition()))
         mGameState.playerDied = true;
 
-    // through the open door: on to the next room
+    // walked through the open door
     if (!mGameState.playerDied && mDoorUnlocked &&
         mGameState.player->isColliding(mOpenDoor))
         mGameState.nextSceneID = mNextLevel;
 }
 
-// a bar that fills from the left
 void LevelScene::drawBar(Entity *fill, float fraction, Vector2 centre, float width)
 {
     const float height = 16.0f;
@@ -578,8 +563,7 @@ void LevelScene::render()
         }
     }
 
-    // the lava: one tile drawn at every lava cell, coloured by the shader
-    // according to how hot it is
+    // one lava tile per cell, tinted by the shader
     mLavaShader.begin();
     mLavaShader.setInt("heat", mHeat);
 
@@ -612,7 +596,7 @@ void LevelScene::render()
         mKeyPrompt->render();
     }
 
-    // one icon per task in the top right corner, lit up once it is done
+    // task icons in the top right
     for (int i = 0; i < mStationCount; i++)
     {
         Entity *icon = mStationDone[i] ? mIconOn : mIconOff;
@@ -620,7 +604,6 @@ void LevelScene::render()
         icon->render();
     }
 
-    // the open task's panel
     if (mOpenStation != -1)
     {
         if (mStationTypes[mOpenStation] == VALVE_TASK)
